@@ -141,13 +141,12 @@
     box-shadow 0.12s ease;
 }
 
-/* Every scrolling box: hidden scrollbars, and overscroll contained so that
-   reaching the end of a list or a row never starts scrolling whatever sits
-   behind it. Standard properties rather than ::-webkit-scrollbar, which
-   themes were observed to override entirely. */
+/* Every scrolling box: hidden scrollbars. Overscroll is left at the default
+   so reaching the end of a list or a row carries on into the container behind
+   it. Standard properties rather than ::-webkit-scrollbar, which themes were
+   observed to override entirely. */
 .refine-container .refine-columns,
 .refine-container .refine-card-list {
-  overscroll-behavior: contain;
   scrollbar-width: none;
   scrollbar-color: transparent transparent;
 }
