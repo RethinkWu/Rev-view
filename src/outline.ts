@@ -1,5 +1,6 @@
-import { BasesEntry, HeadingCache, ListValue } from 'obsidian';
+import { BasesEntry, HeadingCache, ListValue, MarkdownRenderer } from 'obsidian';
 import type { BoardHost } from './board';
+import { t } from './i18n';
 
 /** The note's headings listed flat on a card, in one collapsible block. */
 
@@ -10,6 +11,9 @@ export function renderOutline(
 	host: BoardHost,
 ): void {
 	containerEl.empty();
+
+	// Whatever markdown this block rendered before is dropped with its tree.
+	const component = host.outlineRenderChild(containerEl);
 
 	// Depth 0 means no outline at all, not even the toggle.
 	if (host.outlineDepth <= 0) return;
@@ -26,7 +30,7 @@ export function renderOutline(
 
 	const toggleEl = containerEl.createDiv({ cls: 'refine-outline-toggle' });
 	toggleEl.createSpan({ cls: 'refine-outline-caret', text: open ? '▾' : '▸' });
-	toggleEl.createSpan({ text: host.outlineLabel });
+	toggleEl.createSpan({ text: readLabel(entry, host) });
 	toggleEl.addEventListener('click', (evt) => {
 		evt.stopPropagation(); // keep the card's open-note click out of this
 		host.outlineOpen.set(path, !open);
@@ -44,17 +48,44 @@ export function renderOutline(
 		const itemEl = listEl.createEl('li', { cls: 'refine-outline-item' });
 		itemEl.style.setProperty('--refine-outline-level', String(relative));
 
-		itemEl
-			.createSpan({ cls: 'refine-outline-text', text: heading.heading })
-			.addEventListener('click', (evt) => {
+		const textEl = itemEl.createDiv({ cls: 'refine-outline-text' });
+		textEl.addEventListener('click', (evt) => {
+			// A link rendered inside the markdown takes the click. Open it from
+			// here: Obsidian's delegated link handling does not reach content a
+			// view renders itself.
+			const link = evt.target instanceof Element ? evt.target.closest('a') : null;
+			if (link !== null) {
+				evt.preventDefault();
 				evt.stopPropagation();
-				void host.app.workspace.openLinkText(
-					`${path}#${heading.heading}`,
-					'',
-					evt.ctrlKey || evt.metaKey,
-				);
-			});
+				const href = link.getAttribute('data-href') ?? link.getAttribute('href');
+				if (href !== null) {
+					void host.app.workspace.openLinkText(href, path, evt.ctrlKey || evt.metaKey);
+				}
+				return;
+			}
+			evt.stopPropagation();
+			void host.app.workspace.openLinkText(
+				`${path}#${heading.heading}`,
+				'',
+				evt.ctrlKey || evt.metaKey,
+			);
+		});
+
+		// Heading text is markdown, so hand it to Obsidian's own renderer: any
+		// syntax the vault has enabled then applies here too.
+		void MarkdownRenderer.render(host.app, heading.heading, textEl, path, component);
 	}
+}
+
+/** Toggle text: the chosen formula's value on this note, or the usual label. */
+function readLabel(entry: BasesEntry, host: BoardHost): string {
+	const source = host.outlineLabelId;
+	if (source === null) return t('outline');
+
+	const value = entry.getValue(source);
+	if (value === null || !value.isTruthy()) return t('outline');
+	const text = value.toString().trim();
+	return text === '' ? t('outline') : text;
 }
 
 /**

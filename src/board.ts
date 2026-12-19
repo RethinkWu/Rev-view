@@ -3,6 +3,7 @@ import {
 	BasesEntry,
 	BasesPropertyId,
 	BasesViewConfig,
+	Component,
 	HoverParent,
 } from 'obsidian';
 import { t, type MessageKey } from './i18n';
@@ -23,9 +24,15 @@ export interface BoardHost extends HoverParent {
 	outlineAutoExpand: boolean;
 	/** Formula property listing the headings to keep; null = the whole note. */
 	outlineSectionsId: BasesPropertyId | null;
-	outlineLabel: string;
+	/** Formula property holding the outline toggle's text; null = the usual label. */
+	outlineLabelId: BasesPropertyId | null;
 	/** Per-note outline open state, held by the view so it survives a rebuild. */
 	outlineOpen: Map<string, boolean>;
+	/**
+	 * A render child for one outline block, replaced when the block is rendered
+	 * again. The view unloads these along with the rest of the DOM on a rebuild.
+	 */
+	outlineRenderChild(containerEl: HTMLElement): Component;
 }
 
 /** Entries plus boards beyond this are not drawn at all. */
@@ -115,6 +122,10 @@ function renderCards(
 function renderCard(cardEl: HTMLElement, entry: BasesEntry, host: BoardHost): void {
 	// The whole card opens the note; Ctrl/Cmd opens a new tab.
 	cardEl.addEventListener('click', (evt) => {
+		// A link rendered inside the card handles its own click.
+		if (evt.target instanceof Element && evt.target.closest('a, .internal-link')) {
+			return;
+		}
 		void host.app.workspace
 			.getLeaf(evt.ctrlKey || evt.metaKey)
 			.openFile(entry.file);

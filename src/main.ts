@@ -1,8 +1,10 @@
 import {
 	BasesPropertyId,
 	BasesView,
+	Component,
 	HoverParent,
 	HoverPopover,
+	MarkdownRenderChild,
 	Plugin,
 	QueryController,
 } from 'obsidian';
@@ -64,12 +66,12 @@ export default class RevViewPlugin extends Plugin {
 					filter: (propertyId) => propertyId.startsWith('formula.'),
 				},
 				{
-					// Placeholder, not default: an empty field keeps following
-					// the UI language instead of being frozen into the .base.
-					type: 'text',
+					// A formula whose value is the toggle's text, so the label can
+					// differ per note. Unset = the usual "Outline".
+					type: 'property',
 					key: OUTLINE_LABEL_KEY,
 					displayName: t('outlineLabel'),
-					placeholder: t('outline'),
+					filter: (propertyId) => propertyId.startsWith('formula.'),
 				},
 				{
 					type: 'toggle',
@@ -118,12 +120,18 @@ export class RefineBasesView extends BasesView implements HoverParent {
 	outlineDepth = DEFAULT_HEADING_DEPTH;
 	outlineAutoExpand = false;
 	outlineSectionsId: BasesPropertyId | null = null;
-	outlineLabel = '';
+	outlineLabelId: BasesPropertyId | null = null;
 	columnWidth = DEFAULT_COLUMN_WIDTH;
 	columnHeight = DEFAULT_COLUMN_HEIGHT;
 
 	/** Per-note outline open state. On the instance so split panes do not share it. */
 	readonly outlineOpen = new Map<string, boolean>();
+
+	/**
+	 * Markdown render children, one per outline block. They own whatever the
+	 * renderer builds inside the block, so they go when that DOM goes.
+	 */
+	private readonly outlineChildren = new Map<HTMLElement, MarkdownRenderChild>();
 
 	private containerEl: HTMLElement;
 	private renderTimer: number | null = null;
@@ -147,13 +155,22 @@ export class RefineBasesView extends BasesView implements HoverParent {
 		}, RENDER_DELAY_MS);
 	}
 
+	/** A render child for one outline block, replacing whatever it had before. */
+	outlineRenderChild(containerEl: HTMLElement): Component {
+		const previous = this.outlineChildren.get(containerEl);
+		if (previous !== undefined) this.removeChild(previous);
+
+		const child = new MarkdownRenderChild(containerEl);
+		this.addChild(child);
+		this.outlineChildren.set(containerEl, child);
+		return child;
+	}
+
 	private render(): void {
 		this.outlineDepth = this.readOutlineDepth();
 		this.outlineAutoExpand = this.config.get(OUTLINE_EXPANDED_KEY) === true;
 		this.outlineSectionsId = this.config.getAsPropertyId(OUTLINE_SECTIONS_KEY);
-		const label: unknown = this.config.get(OUTLINE_LABEL_KEY);
-		this.outlineLabel =
-			typeof label === 'string' && label.trim() !== '' ? label : t('outline');
+		this.outlineLabelId = this.config.getAsPropertyId(OUTLINE_LABEL_KEY);
 
 		const width: unknown = this.config.get(COLUMN_WIDTH_KEY);
 		this.columnWidth =
@@ -170,6 +187,11 @@ export class RefineBasesView extends BasesView implements HoverParent {
 		const signature = this.renderSignature(properties, badDepth);
 		if (signature === this.lastSignature) return;
 		this.lastSignature = signature;
+
+		// The DOM these were built into is about to be replaced. Cleared before
+		// the new tree is built, or it would drop the children just made for it.
+		for (const child of this.outlineChildren.values()) this.removeChild(child);
+		this.outlineChildren.clear();
 
 		// Inherited as CSS variables by every board.
 		this.containerEl.style.setProperty(
@@ -217,7 +239,7 @@ export class RefineBasesView extends BasesView implements HoverParent {
 				.map((entry) => `${entry.property}:${entry.direction}`)
 				.join(','),
 			badDepth ?? '',
-			`${String(this.outlineDepth)}|${String(this.outlineAutoExpand)}|${this.outlineSectionsId ?? ''}|${this.outlineLabel}|${String(this.columnWidth)}|${String(this.columnHeight)}`,
+			`${String(this.outlineDepth)}|${String(this.outlineAutoExpand)}|${this.outlineSectionsId ?? ''}|${this.outlineLabelId ?? ''}|${String(this.columnWidth)}|${String(this.columnHeight)}`,
 		];
 
 		// A formula can reference another file, whose edits never touch this
@@ -227,6 +249,7 @@ export class RefineBasesView extends BasesView implements HoverParent {
 				...properties,
 				...order,
 				...(this.outlineSectionsId === null ? [] : [this.outlineSectionsId]),
+				...(this.outlineLabelId === null ? [] : [this.outlineLabelId]),
 			]),
 		];
 

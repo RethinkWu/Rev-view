@@ -134,9 +134,9 @@
   max-height: var(--refine-card-max-height);
   overflow-y: auto;
 
-  /* An edge and a shadow, so a card reads as something sitting on the board
-     rather than a shade of it. On a nested board the two backgrounds are close
-     enough that the fill alone says almost nothing. */
+  /* An edge, so a card reads as something sitting on the board rather than a
+     shade of it. On a nested board the two backgrounds are close enough that
+     the fill alone says almost nothing. */
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
@@ -145,10 +145,8 @@
   cursor: pointer;
   box-sizing: border-box;
   transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease,
-    border-color 0.12s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 /* Every scrolling box: hidden scrollbars, and overscroll contained so that
@@ -168,12 +166,13 @@
 }
 
 .refine-card:hover {
-  transform: translateY(-2px);
-  border-color: var(
-    --background-modifier-border-hover,
-    var(--background-modifier-border)
+  --refine-hover-edge: var(
+    --background-modifier-border-focus,
+    var(--background-modifier-border-hover, var(--background-modifier-border))
   );
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+  border-color: var(--refine-hover-edge);
+  /* An inset ring thickens the edge without changing the card's box size. */
+  box-shadow: inset 0 0 0 1px var(--refine-hover-edge);
 }
 
 /* Card contents — same layout as the built-in Bases card view: a bare title
@@ -255,9 +254,30 @@
   cursor: pointer;
 }
 
-.refine-outline-text:hover {
+/* The markdown renderer wraps its output in a paragraph; inside an outline
+   entry that paragraph's margins would break the line spacing. */
+.refine-outline-text p {
+  margin: 0;
+  display: inline;
+}
+
+/* Hovering a link inside should light up the link, not the whole entry. */
+.refine-outline-text:hover:not(:has(a:hover)) {
   color: var(--text-normal);
   text-decoration: underline;
+}
+
+/* Links inside the outline get a hover that actually reads. The padding is
+   cancelled by a negative margin so nothing shifts when the background shows. */
+.refine-outline-text a {
+  padding: 0 2px;
+  margin: 0 -2px;
+  border-radius: 3px;
+  transition: background-color 0.1s ease;
+}
+
+.refine-outline-text a:hover {
+  background-color: var(--background-modifier-hover);
 }
 
 /* Narrow screens step down one notch. This changes the basis rather than
