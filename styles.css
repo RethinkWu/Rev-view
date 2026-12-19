@@ -123,16 +123,8 @@
 }
 
 .refine-card {
-  /* Cards have their own ceiling, so a long property list or outline scrolls
-     inside the card instead of stretching the column. */
-  --refine-card-max-height: 360px;
-
-  /* A scroll container gets an automatic min-height of 0 in flex, which would
-     let sibling cards squash it without this. */
+  /* Without this a tall card would be the one flex item that gets squashed. */
   flex-shrink: 0;
-
-  max-height: var(--refine-card-max-height);
-  overflow-y: auto;
 
   /* An edge, so a card reads as something sitting on the board rather than a
      shade of it. On a nested board the two backgrounds are close enough that
@@ -150,12 +142,11 @@
 }
 
 /* Every scrolling box: hidden scrollbars, and overscroll contained so that
-   reaching the end of a card or a row never starts scrolling whatever sits
+   reaching the end of a list or a row never starts scrolling whatever sits
    behind it. Standard properties rather than ::-webkit-scrollbar, which
    themes were observed to override entirely. */
 .refine-container .refine-columns,
-.refine-container .refine-card-list,
-.refine-container .refine-card {
+.refine-container .refine-card-list {
   overscroll-behavior: contain;
   scrollbar-width: none;
   scrollbar-color: transparent transparent;
